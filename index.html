@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GoodWe Solar Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+/* ── RESET & BASE ─────────────────────────────────────────── */
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+:root {
+  --solar:  #FFD93D;  --solar-g:  rgba(255,217,61,0.18);
+  --batt:   #06FFA5;  --batt-g:   rgba(6,255,165,0.15);
+  --grid:   #38BDF8;  --grid-g:   rgba(56,189,248,0.15);
+  --home:   #F472B6;  --home-g:   rgba(244,114,182,0.15);
+  --bg:     #03060D;
+  --card:   #080E1C;
+  --card2:  #0A1220;
+  --border: #112240;
+  --b2:     #1A3A6A;
+  --text:   #4A6A90;
+  --text2:  #7AA0C0;
+  --bright: #C8E0F4;
+  --red:    #FF5C5C;
+  --orange: #FF9F43;
+}
+html { font-size: 14px; }
+body {
+  background: var(--bg);
+  color: var(--bright);
+  font-family: 'Share Tech Mono', monospace;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+::-webkit-scrollbar { width:4px; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius:2px; }
+
+.page { max-width: 1100px; margin: 0 auto; padding: 16px 14px 60px; }
+
+/* ── HEADER ───────────────────────────────────────────────── */
+.header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.header h1 {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 15px; font-weight: 700;
+  letter-spacing: 3px; text-transform: uppercase;
+  color: var(--bright);
+}
+.header h1 em { color: var(--solar); font-style:normal; }
+.hdr-right { display:flex; align-items:center; gap:10px; }
+.badge {
+  font-size: 9px; padding: 3px 10px; border-radius: 20px;
+  border: 1px solid; letter-spacing: 1.5px; text-transform:uppercase;
+}
+.badge-demo  { border-color:rgba(255,159,67,.3); color:var(--orange); background:rgba(255,159,67,.06); }
+.badge-live  { border-color:rgba(6,255,165,.3);  color:var(--batt);   background:rgba(6,255,165,.06); }
+.badge-err   { border-color:rgba(255,92,92,.3);  color:var(--red);    background:rgba(255,92,92,.06); }
+.live-dot { display:inline-block; width:6px; height:6px; border-radius:50%; background:currentColor; box-shadow:0 0 8px currentColor; animation:blink 1.4s infinite; margin-right:5px; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.25} }
+.clock { font-size: 10px; color: var(--text); letter-spacing:1px; }
+
+/* ══════════════════════════════════════════════════════════
+   FLOW DIAGRAM
+   Layout: 5 columns
+   [Solar] ──── [Inverter] ──── [Home]
+                    │
+                [Battery]
+                    │
+                 [Grid]
+═══════════════════════════════════════════════════════════ */
+.flow-panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 28px 20px 24px;
+  margin-bottom: 14px;
+}
+
+/* 3-row layout grid */
+.flow-grid {
+  display: grid;
+  grid-template-columns: 1fr 40px 1fr 40px 1fr;
+  grid-template-rows: auto 36px auto 36px auto;
+  align-items: center;
+  justify-items: center;
+  gap: 0;
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+/* ── NODE CARDS ── */
+.node {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 0; width: 100%;
+}
+.node-card {
+  background: var(--card2);
+  border-radius: 14px;
+  padding: 14px 18px 12px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  width: 100%; min-width: 130px; max-width: 170px;
+  border: 1px solid var(--border);
+  position: relative; overflow: hidden;
+  transition: box-shadow .4s;
+}
+.node-card::before {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: 14px;
+  opacity: 0; transition: opacity .4s;
+}
+/* Per-node colour themes */
+.node-solar  .node-card { border-color:rgba(255,217,61,.35);  box-shadow: 0 0 28px rgba(255,217,61,.08); }
+.node-solar  .node-card::before { background: radial-gradient(ellipse at top, rgba(255,217,61,.07), transparent 70%); opacity:1; }
+.node-batt   .node-card { border-color:rgba(6,255,165,.35);   box-shadow: 0 0 28px rgba(6,255,165,.08); }
+.node-batt   .node-card::before { background: radial-gradient(ellipse at top, rgba(6,255,165,.07), transparent 70%); opacity:1; }
+.node-grid   .node-card { border-color:rgba(56,189,248,.35);  box-shadow: 0 0 28px rgba(56,189,248,.08); }
+.node-grid   .node-card::before { background: radial-gradient(ellipse at top, rgba(56,189,248,.07), transparent 70%); opacity:1; }
+.node-home   .node-card { border-color:rgba(244,114,182,.35); box-shadow: 0 0 28px rgba(244,114,182,.08); }
+.node-home   .node-card::before { background: radial-gradient(ellipse at top, rgba(244,114,182,.07), transparent 70%); opacity:1; }
+.node-inv    .node-card { border-color:rgba(148,163,184,.3);  box-shadow: 0 0 28px rgba(148,163,184,.06); }
+
+.node-icon { font-size: 26px; line-height:1; }
+.node-label { font-size: 8px; letter-spacing: 3px; text-transform: uppercase; color: var(--text); margin-top:2px; }
+.node-val {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 17px; font-weight: 700; line-height: 1.1; margin-top:1px;
+}
+.node-solar .node-val  { color:var(--solar); text-shadow: 0 0 12px rgba(255,217,61,.7); }
+.node-batt  .node-val  { color:var(--batt);  text-shadow: 0 0 12px rgba(6,255,165,.7); }
+.node-grid  .node-val  { color:var(--grid);  text-shadow: 0 0 12px rgba(56,189,248,.7); }
+.node-home  .node-val  { color:var(--home);  text-shadow: 0 0 12px rgba(244,114,182,.7); }
+.node-inv   .node-val  { color:var(--bright);}
+.node-sub { font-size: 9px; color: var(--text); letter-spacing:.5px; margin-top:1px; }
+
+/* mini battery bar */
+.bat-mini-wrap {
+  width: 88%; height: 6px;
+  background: rgba(6,255,165,.08);
+  border-radius: 3px; overflow:hidden;
+  margin-top: 4px;
+  border: 1px solid rgba(6,255,165,.15);
+}
+.bat-mini-fill {
+  height:100%; border-radius:3px;
+  transition: width 1.5s ease, background .6s;
+  position:relative; overflow:hidden;
+}
+.bat-mini-fill::after {
+  content:''; position:absolute; inset:0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.3), transparent);
+  animation: shimmer 1.8s infinite;
+}
+@keyframes shimmer { 0%{transform:translateX(-100%)} 100%{transform:translateX(100%)} }
+
+/* ── CONNECTORS ── */
+/*
+  The flow-grid connector cells sit in the gap columns/rows.
+  We draw a line + animated dots entirely in CSS/HTML.
+*/
+.connector {
+  width: 100%; height: 100%;
+  display: flex; align-items: center; justify-content: center;
+  position: relative;
+}
+/* Horizontal connector */
+.conn-h {
+  width: 100%; height: 2px;
+  background: var(--border);
+  border-radius: 1px;
+  position: relative; overflow: visible;
+}
+.conn-h.active { background: transparent; }
+.conn-h.active::before {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: 1px;
+  box-shadow: 0 0 8px 2px var(--line-color);
+  background: var(--line-color);
+  opacity: .35;
+}
+/* Vertical connector */
+.conn-v {
+  width: 2px; height: 100%;
+  background: var(--border);
+  border-radius: 1px;
+  position: relative; overflow: visible;
+}
+.conn-v.active::before {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: 1px;
+  box-shadow: 0 0 8px 2px var(--line-color);
+  background: var(--line-color);
+  opacity: .35;
+}
+
+/* ── ANIMATED DOTS ── */
+.dot {
+  position: absolute;
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  background: var(--dot-color, #fff);
+  box-shadow: 0 0 10px 3px var(--dot-color, #fff);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+/* Horizontal dot travels left→right or right→left */
+.conn-h .dot { top: 50%; transform: translateY(-50%); }
+.conn-v .dot { left: 50%; transform: translateX(-50%); }
+
+/* direction: forward = left to right / top to bottom */
+@keyframes dot-fwd-h { 0%{left:-5px;opacity:0} 10%{opacity:1} 90%{opacity:1} 100%{left:calc(100% + 5px);opacity:0} }
+@keyframes dot-rev-h { 0%{left:calc(100% + 5px);opacity:0} 10%{opacity:1} 90%{opacity:1} 100%{left:-5px;opacity:0} }
+@keyframes dot-fwd-v { 0%{top:-5px;opacity:0} 10%{opacity:1} 90%{opacity:1} 100%{top:calc(100% + 5px);opacity:0} }
+@keyframes dot-rev-v { 0%{top:calc(100% + 5px);opacity:0} 10%{opacity:1} 90%{opacity:1} 100%{top:-5px;opacity:0} }
+
+.dot.fwd-h { animation: dot-fwd-h var(--speed,1.8s) linear infinite; }
+.dot.rev-h { animation: dot-rev-h var(--speed,1.8s) linear infinite; }
+.dot.fwd-v { animation: dot-fwd-v var(--speed,2s)   linear infinite; }
+.dot.rev-v { animation: dot-rev-v var(--speed,2s)   linear infinite; }
+
+/* stagger helper */
+.dot:nth-child(2) { animation-delay: calc(var(--speed,1.8s) * .33); }
+.dot:nth-child(3) { animation-delay: calc(var(--speed,1.8s) * .66); }
+
+/* label above/below connector */
+.conn-label {
+  position: absolute;
+  font-size: 8px; letter-spacing:1.5px; text-transform:uppercase;
+  color: var(--text); white-space: nowrap;
+  top: -14px; left: 50%; transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* grid placement helpers */
+.gc-solar  { grid-column:1; grid-row:1; }
+.gc-cs1    { grid-column:2; grid-row:1; } /* Solar→Inverter connector */
+.gc-inv    { grid-column:3; grid-row:1; }
+.gc-ci1    { grid-column:4; grid-row:1; } /* Inverter→Home connector */
+.gc-home   { grid-column:5; grid-row:1; }
+.gc-vcv    { grid-column:3; grid-row:2; } /* vertical to battery */
+.gc-batt   { grid-column:3; grid-row:3; }
+.gc-vcg    { grid-column:3; grid-row:4; } /* vertical to grid */
+.gc-grid   { grid-column:3; grid-row:5; }
+
+/* make vertical connectors correct height */
+.gc-vcv { height: 36px; width:40px; display:flex; align-items:center; justify-content:center; }
+.gc-vcg { height: 36px; width:40px; display:flex; align-items:center; justify-content:center; }
+
+/* ── STATS ROW ─────────────────────────────────────────────── */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 9px; margin-bottom: 13px;
+}
+@media(max-width:680px){ .stats{ grid-template-columns:repeat(3,1fr); } }
+@media(max-width:440px){ .stats{ grid-template-columns:repeat(2,1fr); } }
+
+.stat {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 12px; padding: 11px 12px;
+  position: relative; overflow: hidden;
+}
+.stat::after {
+  content:''; position:absolute; bottom:0; left:10%; right:10%; height:2px; border-radius:1px;
+}
+.ss::after { background:var(--solar); box-shadow:0 0 8px var(--solar); }
+.sb::after { background:var(--batt);  box-shadow:0 0 8px var(--batt);  }
+.sg::after { background:var(--grid);  box-shadow:0 0 8px var(--grid);  }
+.sh::after { background:var(--home);  box-shadow:0 0 8px var(--home);  }
+.sp::after { background:#A78BFA;      box-shadow:0 0 8px #A78BFA; }
+
+.stat-lbl { font-size:8px; letter-spacing:2px; text-transform:uppercase; color:var(--text); margin-bottom:5px; }
+.stat-val { font-family:'Orbitron',sans-serif; font-size:18px; font-weight:700; line-height:1; }
+.ss .stat-val { color:var(--solar); }
+.sb .stat-val { color:var(--batt);  }
+.sg .stat-val { color:var(--grid);  }
+.sh .stat-val { color:var(--home);  }
+.sp .stat-val { color:#A78BFA; }
+.stat-unit { font-size:10px; color:var(--text); margin-left:2px; font-family:'Share Tech Mono',monospace; }
+.stat-sub  { font-size:9px; color:var(--text); margin-top:3px; }
+
+/* ── BOTTOM GRID ───────────────────────────────────────────── */
+.bot { display:grid; grid-template-columns:1.1fr 1fr 1fr; gap:12px; }
+@media(max-width:800px){ .bot{ grid-template-columns:1fr; } }
+
+.card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 14px; padding: 15px 16px;
+}
+.card-title {
+  font-size: 8px; letter-spacing: 3px; text-transform: uppercase;
+  color: var(--text); margin-bottom: 13px;
+  display:flex; align-items:center; gap:8px;
+}
+.card-title::after { content:''; flex:1; height:1px; background:var(--border); }
+
+/* ── PROVIDER CARDS ── */
+.prov-list { display:flex; flex-direction:column; gap:7px; margin-bottom:12px; }
+.prov {
+  background: var(--card2); border: 1px solid var(--border);
+  border-radius: 10px; padding: 9px 11px;
+  cursor: pointer; transition: all .18s; position:relative;
+}
+.prov:hover { border-color: var(--b2); }
+.prov.active { border-color:rgba(6,255,165,.45); background:rgba(6,255,165,.04); }
+.prov.active::after { content:'✓'; position:absolute; right:11px; top:50%; transform:translateY(-50%); color:var(--batt); font-size:11px; }
+.prov-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+.prov-name { font-size:13px; font-weight:700; color:var(--bright); font-family:'Orbitron',sans-serif; font-size:11px; letter-spacing:.5px; }
+.pbadge { font-size:8px; padding:2px 6px; border-radius:3px; letter-spacing:1px; }
+.pb-best { background:rgba(6,255,165,.12); color:var(--batt);  border:1px solid rgba(6,255,165,.25); }
+.pb-mid  { background:rgba(255,217,61,.1); color:var(--solar); border:1px solid rgba(255,217,61,.2); }
+.pb-avg  { background:rgba(74,106,144,.15);color:var(--text2); border:1px solid var(--border); }
+.prov-rates { display:grid; grid-template-columns:1fr 1fr 1fr; gap:4px; margin-bottom:6px; }
+.rk { font-size:8px; color:var(--text); text-transform:uppercase; letter-spacing:.8px; }
+.rv { font-size:12px; color:var(--bright); margin-top:1px; }
+.rv.g { color:var(--batt); } .rv.y { color:var(--solar); }
+.prov-foot { display:flex; justify-content:space-between; font-size:10px; color:var(--text); border-top:1px solid var(--border); padding-top:5px; }
+.prov-foot .amt { color:var(--batt); font-size:12px; }
+
+.bill-box { background:var(--card2); border:1px solid var(--border); border-radius:9px; padding:10px 12px; }
+.bill-row { display:flex; justify-content:space-between; align-items:center; padding:5px 0; border-bottom:1px solid rgba(255,255,255,.03); font-size:11px; }
+.bill-row:last-child { border-bottom:none; font-size:13px; }
+.bk { color:var(--text); } .bv { font-size:13px; }
+
+/* ── BATTERY DETAIL ── */
+.bat-head { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:9px; }
+.bat-pct  { font-family:'Orbitron',sans-serif; font-size:38px; font-weight:900; line-height:1; }
+.bat-status { font-size:9px; letter-spacing:2px; text-transform:uppercase; }
+
+.bat-track {
+  width:100%; height:20px;
+  background:rgba(6,255,165,.05);
+  border-radius:10px; overflow:hidden;
+  border:1px solid rgba(6,255,165,.12); margin-bottom:5px;
+}
+.bat-fill {
+  height:100%; border-radius:10px;
+  transition: width 1.5s ease, background .6s;
+  position:relative; overflow:hidden;
+}
+.bat-fill::after {
+  content:''; position:absolute; inset:0;
+  background: linear-gradient(90deg,transparent,rgba(255,255,255,.2),transparent);
+  animation: shimmer 2s infinite;
+}
+/* zone ticks overlay */
+.bat-zones {
+  width:100%; display:flex; justify-content:space-between;
+  font-size:8px; color:var(--text); margin-bottom:10px; padding:0 1px;
+}
+/* danger zone indicator */
+.bat-track-wrap { position:relative; }
+.bat-danger-zone {
+  position:absolute; left:0; top:0; bottom:0; width:20%;
+  background: rgba(255,92,92,.04);
+  border-right: 1px dashed rgba(255,92,92,.2);
+  border-radius:10px 0 0 10px; pointer-events:none;
+}
+.bat-safe-zone {
+  position:absolute; left:80%; top:0; bottom:0; right:0;
+  background: rgba(6,255,165,.04);
+  border-left: 1px dashed rgba(6,255,165,.2);
+  border-radius:0 10px 10px 0; pointer-events:none;
+}
+
+.bat-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:7px; margin:10px 0; }
+.bc { background:var(--card2); border:1px solid var(--border); border-radius:8px; padding:8px 10px; }
+.bck { font-size:8px; color:var(--text); text-transform:uppercase; letter-spacing:1px; margin-bottom:3px; }
+.bcv { font-size:13px; color:var(--bright); }
+
+.flow-box { background:var(--card2); border:1px solid var(--border); border-radius:9px; padding:10px 12px; }
+.frow { display:flex; justify-content:space-between; font-size:11px; padding:3px 0; }
+.fk { color:var(--text); } .fv { }
+
+/* ── SAVINGS + STATUS ── */
+.sav-hero { text-align:center; padding:6px 0 14px; border-bottom:1px solid var(--border); margin-bottom:12px; }
+.sav-big  { font-family:'Orbitron',sans-serif; font-size:42px; font-weight:900; color:var(--batt); text-shadow:0 0 24px rgba(6,255,165,.5); line-height:1; }
+.sav-lbl  { font-size:8px; color:var(--text); letter-spacing:3px; text-transform:uppercase; margin-top:3px; }
+.sav-grid { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:14px; }
+.sc { background:var(--card2); border:1px solid var(--border); border-radius:8px; padding:9px 11px; }
+.sck { font-size:8px; color:var(--text); text-transform:uppercase; letter-spacing:1.5px; margin-bottom:4px; }
+.scv { font-size:16px; font-family:'Orbitron',sans-serif; }
+.scv.g { color:var(--batt); } .scv.y { color:var(--solar); } .scv.r { color:var(--red); }
+
+.st-list { display:flex; flex-direction:column; }
+.str { display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid rgba(255,255,255,.03); font-size:11px; }
+.str:last-child { border-bottom:none; }
+.strk { color:var(--text); } .strv { font-size:12px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ── HEADER ── -->
+  <div class="header">
+    <h1>⚡ <em>GoodWe</em> Solar · 2 × 8kWh</h1>
+    <div class="hdr-right">
+      <div class="badge badge-demo" id="connBadge"><span class="live-dot"></span><span id="connTxt">DEMO MODE</span></div>
+      <div class="clock" id="clock">--:--:--</div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════
+       FLOW DIAGRAM  —  pure HTML/CSS, no SVG path issues
+       Layout:
+         [Solar] ── [Inverter] ── [Home]
+                        |
+                    [Battery]
+                        |
+                     [Grid]
+  ═══════════════════════════════════════════════════════ -->
+  <div class="flow-panel">
+    <div class="flow-grid">
+
+      <!-- Solar -->
+      <div class="node node-solar gc-solar">
+        <div class="node-card">
+          <div class="node-icon">☀️</div>
+          <div class="node-label">Solar PV</div>
+          <div class="node-val" id="nSolar">0.0 <span style="font-size:11px;font-family:'Share Tech Mono',monospace">kW</span></div>
+          <div class="node-sub" id="nSolarSub">Generating</div>
+        </div>
+      </div>
+
+      <!-- Solar ←→ Inverter connector (horizontal) -->
+      <div class="gc-cs1" style="width:100%;display:flex;align-items:center;">
+        <div class="conn-h active" id="conn-si" style="--line-color:var(--solar); width:100%">
+          <span class="conn-label" id="lbl-si">to inverter</span>
+          <div class="dot fwd-h" style="--dot-color:var(--solar); --speed:1.6s"></div>
+          <div class="dot fwd-h" style="--dot-color:var(--solar); --speed:1.6s"></div>
+          <div class="dot fwd-h" style="--dot-color:var(--solar); --speed:1.6s"></div>
+        </div>
+      </div>
+
+      <!-- Inverter / GoodWe hub -->
+      <div class="node node-inv gc-inv">
+        <div class="node-card">
+          <div class="node-icon">⚡</div>
+          <div class="node-label">GoodWe 8kW</div>
+          <div class="node-val" id="nInv" style="font-size:13px;color:var(--bright)">INVERTER</div>
+          <div class="node-sub" id="nInvSub" style="color:var(--batt)">● Online</div>
+        </div>
+      </div>
+
+      <!-- Inverter ←→ Home connector (horizontal) -->
+      <div class="gc-ci1" style="width:100%;display:flex;align-items:center;">
+        <div class="conn-h active" id="conn-ih" style="--line-color:var(--home); width:100%">
+          <span class="conn-label" id="lbl-ih">to home</span>
+          <div class="dot fwd-h" style="--dot-color:var(--home); --speed:2s"></div>
+          <div class="dot fwd-h" style="--dot-color:var(--home); --speed:2s"></div>
+          <div class="dot fwd-h" style="--dot-color:var(--home); --speed:2s"></div>
+        </div>
+      </div>
+
+      <!-- Home -->
+      <div class="node node-home gc-home">
+        <div class="node-card">
+          <div class="node-icon">🏠</div>
+          <div class="node-label">Home Load</div>
+          <div class="node-val" id="nHome">0.0 <span style="font-size:11px;font-family:'Share Tech Mono',monospace">kW</span></div>
+          <div class="node-sub">Consuming</div>
+        </div>
+      </div>
+
+      <!-- Vertical: Inverter ↕ Battery -->
+      <div class="gc-vcv">
+        <div class="conn-v active" id="conn-ib" style="--line-color:var(--batt); height:100%">
+          <div class="dot fwd-v" id="dot-ib-1" style="--dot-color:var(--batt); --speed:2.2s"></div>
+          <div class="dot fwd-v" id="dot-ib-2" style="--dot-color:var(--batt); --speed:2.2s"></div>
+        </div>
+      </div>
+
+      <!-- Battery -->
+      <div class="node node-batt gc-batt">
+        <div class="node-card">
+          <div class="node-icon">🔋</div>
+          <div class="node-label">Battery</div>
+          <div class="node-val" id="nBatt">0.0 <span style="font-size:11px;font-family:'Share Tech Mono',monospace">kW</span></div>
+          <div class="bat-mini-wrap">
+            <div class="bat-mini-fill" id="miniFill" style="width:78%"></div>
+          </div>
+          <div class="node-sub" id="nBattSub">78% · Charging</div>
+        </div>
+      </div>
+
+      <!-- Vertical: Battery ↕ Grid -->
+      <div class="gc-vcg">
+        <div class="conn-v" id="conn-bg" style="--line-color:var(--grid); height:100%">
+          <div class="dot fwd-v" id="dot-bg-1" style="--dot-color:var(--grid); --speed:2s; display:none"></div>
+          <div class="dot fwd-v" id="dot-bg-2" style="--dot-color:var(--grid); --speed:2s; display:none"></div>
+        </div>
+      </div>
+
+      <!-- Grid -->
+      <div class="node node-grid gc-grid">
+        <div class="node-card">
+          <div class="node-icon">🔌</div>
+          <div class="node-label">Grid</div>
+          <div class="node-val" id="nGrid">0.0 <span style="font-size:11px;font-family:'Share Tech Mono',monospace">kW</span></div>
+          <div class="node-sub" id="nGridSub">Idle</div>
+        </div>
+      </div>
+
+    </div><!-- /flow-grid -->
+  </div><!-- /flow-panel -->
+
+  <!-- ── STATS ROW ── -->
+  <div class="stats">
+    <div class="stat ss">
+      <div class="stat-lbl">Solar Today</div>
+      <div class="stat-val" id="sSolar">--<span class="stat-unit">kWh</span></div>
+      <div class="stat-sub" id="sSolarPeak">Peak -- kW</div>
+    </div>
+    <div class="stat sb">
+      <div class="stat-lbl">Battery SOC</div>
+      <div class="stat-val" id="sSOC">--<span class="stat-unit">%</span></div>
+      <div class="stat-sub" id="sSOCSub">-- kWh stored</div>
+    </div>
+    <div class="stat sg">
+      <div class="stat-lbl">Grid Export</div>
+      <div class="stat-val" id="sExport">--<span class="stat-unit">kWh</span></div>
+      <div class="stat-sub" id="sExportEarn">$-- earned</div>
+    </div>
+    <div class="stat sh">
+      <div class="stat-lbl">Home Load</div>
+      <div class="stat-val" id="sHome">--<span class="stat-unit">kWh</span></div>
+      <div class="stat-sub">Today usage</div>
+    </div>
+    <div class="stat sp">
+      <div class="stat-lbl">Self-Sufficiency</div>
+      <div class="stat-val" id="sSelf">--<span class="stat-unit">%</span></div>
+      <div class="stat-sub">Grid-free ratio</div>
+    </div>
+  </div>
+
+  <!-- ── BOTTOM 3-COL ── -->
+  <div class="bot">
+
+    <!-- PROVIDERS -->
+    <div class="card">
+      <div class="card-title">Electricity Providers</div>
+      <div class="prov-list" id="provList"></div>
+      <div class="bill-box">
+        <div style="font-size:8px;letter-spacing:2px;color:var(--text);text-transform:uppercase;margin-bottom:8px;">Est. Annual Bill · Selected Plan</div>
+        <div class="bill-row"><span class="bk">Without solar</span><span class="bv" id="bNoSol" style="color:var(--red)">$--</span></div>
+        <div class="bill-row"><span class="bk">With your solar + battery</span><span class="bv" id="bWithSol" style="color:var(--batt)">$--</span></div>
+        <div class="bill-row" style="margin-top:4px;padding-top:8px;border-top:1px solid var(--border)">
+          <span class="bk" style="color:var(--bright);font-weight:700">Annual saving</span>
+          <span class="bv" id="bSaving" style="color:var(--batt);font-size:18px">$--</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- BATTERY DETAIL -->
+    <div class="card">
+      <div class="card-title">Battery Detail</div>
+      <div class="bat-head">
+        <div class="bat-pct" id="bdPct" style="color:var(--batt);text-shadow:0 0 20px rgba(6,255,165,.5)">--%</div>
+        <div class="bat-status" id="bdStatus" style="color:var(--batt)">● CHARGING</div>
+      </div>
+      <div class="bat-track-wrap">
+        <div class="bat-track">
+          <div class="bat-fill" id="batBig" style="width:0%"></div>
+        </div>
+        <div class="bat-danger-zone"></div>
+        <div class="bat-safe-zone"></div>
+      </div>
+      <div class="bat-zones">
+        <span style="color:var(--red)">⚠ 0%</span>
+        <span>25%</span><span>50%</span><span>75%</span>
+        <span style="color:var(--batt)">✓ 100%</span>
+      </div>
+      <div class="bat-grid">
+        <div class="bc"><div class="bck">Stored</div><div class="bcv" id="bdStored">-- kWh</div></div>
+        <div class="bc"><div class="bck">Total Capacity</div><div class="bcv">16.0 kWh</div></div>
+        <div class="bc"><div class="bck">Power</div><div class="bcv" id="bdPow">-- kW</div></div>
+        <div class="bc"><div class="bck">Temp</div><div class="bcv" id="bdTemp">--°C</div></div>
+        <div class="bc"><div class="bck">Voltage</div><div class="bcv" id="bdVolt">-- V</div></div>
+        <div class="bc"><div class="bck" id="bdEtaLbl">Full In</div><div class="bcv" id="bdEta">-- h</div></div>
+        <div class="bc"><div class="bck">Battery 1</div><div class="bcv" id="bdBat1">-- kWh</div></div>
+        <div class="bc"><div class="bck">Battery 2</div><div class="bcv" id="bdBat2">-- kWh</div></div>
+        <div class="bc"><div class="bck">Each Unit</div><div class="bcv">8.0 kWh</div></div>
+      </div>
+      <div class="flow-box">
+        <div style="font-size:8px;letter-spacing:2px;color:var(--text);text-transform:uppercase;margin-bottom:8px;">Today's Battery Flow</div>
+        <div class="frow"><span class="fk">Charged from solar</span><span class="fv" id="bdCharged" style="color:var(--batt)">-- kWh</span></div>
+        <div class="frow"><span class="fk">Discharged to home</span><span class="fv" id="bdDisch" style="color:var(--home)">-- kWh</span></div>
+        <div class="frow"><span class="fk">Round-trip efficiency</span><span class="fv" id="bdEff" style="color:var(--text2)">--%</span></div>
+      </div>
+    </div>
+
+    <!-- SAVINGS + SYSTEM -->
+    <div class="card">
+      <div class="card-title">Savings Today</div>
+      <div class="sav-hero">
+        <div class="sav-big" id="savToday">$--</div>
+        <div class="sav-lbl">Saved vs full grid price</div>
+      </div>
+      <div class="sav-grid">
+        <div class="sc"><div class="sck">Solar Value</div><div class="scv y" id="savSolar">$--</div></div>
+        <div class="sc"><div class="sck">Export Earned</div><div class="scv g" id="savExport">$--</div></div>
+        <div class="sc"><div class="sck">Grid Cost</div><div class="scv r" id="savGrid">-$--</div></div>
+        <div class="sc"><div class="sck">Month Est.</div><div class="scv g" id="savMonth">$--</div></div>
+      </div>
+
+      <div class="card-title" style="margin-top:14px;">System Status</div>
+      <div class="st-list">
+        <div class="str"><span class="strk">Inverter</span><span class="strv" id="stInv" style="color:var(--batt)">● Online</span></div>
+        <div class="str"><span class="strk">PV String 1</span><span class="strv" id="stPV">-- V</span></div>
+        <div class="str"><span class="strk">PV String 2</span><span class="strv" id="stPV2">-- V</span></div>
+        <div class="str"><span class="strk">Grid Voltage</span><span class="strv" id="stGV">-- V</span></div>
+        <div class="str"><span class="strk">Grid Frequency</span><span class="strv" id="stHz">-- Hz</span></div>
+        <div class="str"><span class="strk">Inverter Temp</span><span class="strv" id="stIT">--°C</span></div>
+        <div class="str"><span class="strk">Data source</span><span class="strv" id="stSrc" style="color:var(--text)">Demo</span></div>
+      </div>
+    </div>
+
+  </div><!-- /bot -->
+</div><!-- /page -->
+
+<script>
+/* ════════════════════════════════════════════════════════
+   CONFIG
+════════════════════════════════════════════════════════ */
+const BRIDGE_URL   = 'http://localhost:5050/data';
+const POLL_MS      = 10000;
+const BATTERY_COUNT = 2;
+const BATTERY_CAP  = 16.0;  // 2 × 8kWh GoodWe batteries = 16kWh total
+
+/* ════════════════════════════════════════════════════════
+   AUSTRALIAN PROVIDERS
+════════════════════════════════════════════════════════ */
+const PROVIDERS = [
+  { name:'Amber Electric',    badge:'pb-best', label:'BEST FIT',   import:.24, export:.18, daily:.38, note:'Wholesale rates · best feed-in' },
+  { name:'AGL Solar Savers',  badge:'pb-mid',  label:'LOW IMPORT', import:.22, export:.08, daily:.99, note:'Low usage rate · flat tariff' },
+  { name:'Origin Solar Boost',badge:'pb-avg',  label:'STANDARD',   import:.28, export:.10, daily:1.10, note:'Broad availability' },
+  { name:'Energy Australia',  badge:'pb-avg',  label:'STANDARD',   import:.30, export:.07, daily:1.05, note:'Low feed-in tariff' },
+  { name:'Powershop',         badge:'pb-mid',  label:'FLEXIBLE',   import:.26, export:.12, daily:.85,  note:'Pay-as-you-go packs' },
+];
+let activeP = 0;
+
+/* ════════════════════════════════════════════════════════
+   SIMULATION STATE  (used when bridge offline)
+════════════════════════════════════════════════════════ */
+const S = {
+  solar:3.4, batt:.0, grid:.0, home:2.1,
+  pv1:1.8, pv2:1.6,
+  soc:78, charging:true, exporting:true,
+  battTemp:27, battVolt:102.4, // 2 batteries in series = ~102V
+  pvVolt:382, gridVolt:243, gridHz:50.0, invTemp:41,
+  solarToday:18.4, exportToday:6.2, importToday:.6,
+  homeToday:12.1, battCharged:8.2, battDisch:3.1,
+};
+function jit(v,r){ return Math.max(0,v+(Math.random()-.5)*r); }
+
+function simStep(){
+  S.solar = jit(S.solar,.15);
+  S.home  = jit(S.home,.08);
+  const ex = S.solar - S.home;
+  if(ex>0){
+    S.charging  = S.soc<99.5;
+    S.batt      = S.charging ? Math.min(ex,5):0;
+    S.grid      = Math.max(0,ex-S.batt);
+    S.exporting = S.grid>.05;
+  } else {
+    S.charging  = false;
+    const def   = -ex;
+    S.batt      = S.soc>10 ? Math.min(def,5):0;
+    S.grid      = Math.max(0,def-S.batt);
+    S.exporting = false;
+  }
+  S.soc = S.charging
+    ? Math.min(100, S.soc + S.batt/BATTERY_CAP*(5/3600)*100)
+    : Math.max(0,   S.soc - S.batt/BATTERY_CAP*(5/3600)*100);
+  S.solarToday  += S.solar*(5/3600);
+  S.homeToday   += S.home*(5/3600);
+  S.exportToday += S.exporting ? S.grid*(5/3600) : 0;
+  S.importToday += (!S.exporting && S.grid>.05) ? S.grid*(5/3600) : 0;
+  S.pvVolt   = 378+Math.random()*10;
+  S.gridVolt = 241+Math.random()*4;
+  S.invTemp  = 39+S.solar*.9;
+}
+
+/* ════════════════════════════════════════════════════════
+   BRIDGE FETCH
+════════════════════════════════════════════════════════ */
+let useLive = false;
+async function fetchBridge(){
+  try {
+    const r = await fetch(BRIDGE_URL,{signal:AbortSignal.timeout(4000)});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const d = await r.json();
+    useLive = true;
+    setBadge('live','● LIVE · GoodWe');
+    document.getElementById('stSrc').textContent='goodwe_bridge.py';
+    // map bridge payload to S
+    S.solar = d?.power?.solar??0;
+    S.batt  = d?.power?.battery??0;
+    S.grid  = d?.power?.grid??0;
+    S.home  = d?.power?.home??0;
+    S.pv1   = d?.power?.pv1??0;
+    S.pv2   = d?.power?.pv2??0;
+    S.soc   = d?.battery?.soc??0;
+    S.charging  = d?.direction?.battery_charging??true;
+    S.exporting = d?.direction?.grid_exporting??false;
+    S.battTemp  = d?.battery?.temp_c??null;
+    S.battVolt  = d?.battery?.voltage??null;
+    S.pvVolt    = d?.inverter?.pv_voltage_1??null;
+    S.gridVolt  = d?.inverter?.grid_voltage??null;
+    S.gridHz    = d?.inverter?.grid_frequency??null;
+    S.invTemp   = d?.inverter?.temp_c??null;
+    S.solarToday  = d?.today?.solar_kwh??0;
+    S.exportToday = d?.today?.export_kwh??0;
+    S.importToday = d?.today?.import_kwh??0;
+    S.homeToday   = d?.today?.home_kwh??0;
+    S.battCharged = d?.today?.battery_charged_kwh??0;
+    S.battDisch   = d?.today?.battery_discharged_kwh??0;
+  } catch(e){
+    useLive = false;
+    setBadge('demo','◌ DEMO MODE');
+    document.getElementById('stSrc').textContent='Simulated';
+    simStep();
+  }
+  render();
+}
+
+function setBadge(type,txt){
+  const b=document.getElementById('connBadge');
+  b.className='badge badge-'+type;
+  b.innerHTML=`<span class="live-dot"></span>${txt}`;
+}
+
+/* ════════════════════════════════════════════════════════
+   HELPERS
+════════════════════════════════════════════════════════ */
+function f1(v){ return v==null?'--':v.toFixed(1); }
+function f0(v){ return v==null?'--':Math.round(v)+''; }
+function batColor(soc){
+  if(soc>60) return 'linear-gradient(90deg,#00CC77,#06FFA5)';
+  if(soc>25) return 'linear-gradient(90deg,#CC8800,#FFD93D)';
+  return      'linear-gradient(90deg,#AA1111,#FF5C5C)';
+}
+
+/* Show/hide animated dots & activate connector glows */
+function setConn(connId, dotIds, active, dir){
+  const c = document.getElementById(connId);
+  if(!c) return;
+  if(active){ c.classList.add('active'); } else { c.classList.remove('active'); }
+  dotIds.forEach(id=>{
+    const d=document.getElementById(id);
+    if(!d) return;
+    d.style.display = active?'':'none';
+    // swap animation direction
+    if(active){
+      const fwd = dir==='fwd';
+      const isH = d.classList.contains('fwd-h')||d.classList.contains('rev-h');
+      d.className = d.className.replace(/fwd-h|rev-h|fwd-v|rev-v/g,'').trim();
+      if(isH) d.classList.add(fwd?'fwd-h':'rev-h');
+      else    d.classList.add(fwd?'fwd-v':'rev-v');
+    }
+  });
+}
+
+/* ════════════════════════════════════════════════════════
+   RENDER
+════════════════════════════════════════════════════════ */
+function render(){
+  const p = PROVIDERS[activeP];
+
+  /* ── Flow nodes ── */
+  document.getElementById('nSolar').innerHTML = f1(S.solar)+' <span style="font-size:11px;font-family:\'Share Tech Mono\',monospace">kW</span>';
+  document.getElementById('nBatt').innerHTML  = f1(S.batt) +' <span style="font-size:11px;font-family:\'Share Tech Mono\',monospace">kW</span>';
+  document.getElementById('nGrid').innerHTML  = f1(S.grid) +' <span style="font-size:11px;font-family:\'Share Tech Mono\',monospace">kW</span>';
+  document.getElementById('nHome').innerHTML  = f1(S.home) +' <span style="font-size:11px;font-family:\'Share Tech Mono\',monospace">kW</span>';
+
+  // Inverter status
+  document.getElementById('nInvSub').style.color = useLive?'var(--batt)':'var(--orange)';
+  document.getElementById('nInvSub').textContent  = useLive?'● Online':'◌ Demo';
+
+  // Grid direction label
+  const gsub = document.getElementById('nGridSub');
+  if(S.exporting){ gsub.textContent='↑ Exporting'; gsub.style.color='var(--solar)'; }
+  else if(S.grid>.05){ gsub.textContent='↓ Importing'; gsub.style.color='var(--grid)'; }
+  else { gsub.textContent='Idle'; gsub.style.color='var(--text)'; }
+
+  // Battery sub
+  document.getElementById('nBattSub').textContent = f0(S.soc)+'% · '+(S.charging?'Charging':'Discharging');
+
+  /* ── Mini battery fill ── */
+  const bc = batColor(S.soc);
+  document.getElementById('miniFill').style.cssText=`width:${S.soc}%;background:${bc};`;
+
+  /* ── Connector dots ──
+     conn-ib = inverter ↔ battery (vertical, centre column)
+       charging → dots go downward (fwd-v)
+       discharging → dots go upward (rev-v)
+     conn-bg = battery ↔ grid (vertical)
+       exporting → dots go downward toward grid (fwd-v)
+       importing → dots go upward from grid (rev-v)
+  */
+  const battActive = S.batt>.05;
+  setConn('conn-ib',['dot-ib-1','dot-ib-2'], battActive, S.charging?'fwd':'rev');
+  document.getElementById('conn-ib').style.setProperty('--line-color', S.charging?'var(--batt)':'var(--home)');
+
+  const gridActive = S.grid>.05;
+  setConn('conn-bg',['dot-bg-1','dot-bg-2'], gridActive, S.exporting?'fwd':'rev');
+  document.getElementById('conn-bg').style.setProperty('--line-color','var(--grid)');
+
+  /* ── Stats ── */
+  document.getElementById('sSolar').innerHTML = f1(S.solarToday)+'<span class="stat-unit">kWh</span>';
+  const soc=Math.round(S.soc);
+  document.getElementById('sSOC').innerHTML   = soc+'<span class="stat-unit">%</span>';
+  const stored=(S.soc/100*BATTERY_CAP).toFixed(1);
+  document.getElementById('sSOCSub').textContent=stored+' kWh stored';
+  document.getElementById('sExport').innerHTML= f1(S.exportToday)+'<span class="stat-unit">kWh</span>';
+  document.getElementById('sExportEarn').textContent='$'+(S.exportToday*p.export).toFixed(2)+' earned';
+  document.getElementById('sHome').innerHTML  = f1(S.homeToday)+'<span class="stat-unit">kWh</span>';
+  const self = S.homeToday>0 ? Math.min(100,Math.round((1-S.importToday/S.homeToday)*100)):0;
+  document.getElementById('sSelf').innerHTML  = self+'<span class="stat-unit">%</span>';
+
+  /* ── Battery detail ── */
+  document.getElementById('bdPct').textContent  = soc+'%';
+  document.getElementById('batBig').style.cssText=`width:${S.soc}%;background:${bc};`;
+  const bdSt=document.getElementById('bdStatus');
+  bdSt.textContent=S.charging?'● CHARGING':'● DISCHARGING';
+  bdSt.style.color=S.charging?'var(--batt)':'var(--home)';
+  document.getElementById('bdStored').textContent=stored+' kWh';
+  document.getElementById('bdPow').textContent   =f1(S.batt)+' kW';
+  document.getElementById('bdTemp').textContent  =S.battTemp!=null?f0(S.battTemp)+'°C':'--°C';
+  document.getElementById('bdVolt').textContent  =S.battVolt!=null?f1(S.battVolt)+' V':'-- V';
+  // Per-battery breakdown (split evenly — GoodWe balances them)
+  const storedEach = (S.soc/100*8.0).toFixed(1);
+  document.getElementById('bdBat1').textContent  = storedEach+' kWh';
+  document.getElementById('bdBat2').textContent  = storedEach+' kWh';
+  const eta=S.batt>.05
+    ?(S.charging
+      ?((BATTERY_CAP-S.soc/100*BATTERY_CAP)/S.batt).toFixed(1)
+      :((S.soc/100*BATTERY_CAP)/S.batt).toFixed(1))
+    :'--';
+  document.getElementById('bdEtaLbl').textContent=S.charging?'Full In':'Empty In';
+  document.getElementById('bdEta').textContent=eta+'h';
+  document.getElementById('bdCharged').textContent=f1(S.battCharged)+' kWh';
+  document.getElementById('bdDisch').textContent  =f1(S.battDisch)+' kWh';
+  const eff=S.battCharged>.1?Math.round(S.battDisch/S.battCharged*100)+'%':'--%';
+  document.getElementById('bdEff').textContent=eff;
+
+  /* ── Savings ── */
+  const solVal  = S.solarToday*p.import;
+  const expEarn = S.exportToday*p.export;
+  const grdCost = S.importToday*p.import+p.daily;
+  const saved   = solVal-grdCost;
+  document.getElementById('savToday').textContent ='$'+Math.max(0,saved).toFixed(2);
+  document.getElementById('savSolar').textContent ='$'+solVal.toFixed(2);
+  document.getElementById('savExport').textContent='$'+expEarn.toFixed(2);
+  document.getElementById('savGrid').textContent  ='-$'+grdCost.toFixed(2);
+  document.getElementById('savMonth').textContent ='$'+(saved*16).toFixed(2);
+
+  /* ── System status ── */
+  document.getElementById('stPV').textContent  = S.pvVolt!=null?f0(S.pvVolt)+' V': f0(378+Math.random()*10)+' V';
+  document.getElementById('stPV2').textContent = S.pv2!=null?f1(S.pv2)+' kW': f1(1.5+Math.random()*.2)+' kW';
+  document.getElementById('stGV').textContent  = S.gridVolt!=null?f0(S.gridVolt)+' V':'-- V';
+  document.getElementById('stHz').textContent =S.gridHz!=null?S.gridHz.toFixed(1)+' Hz':'-- Hz';
+  document.getElementById('stIT').textContent =S.invTemp!=null?f0(S.invTemp)+'°C':'--°C';
+
+  /* ── Providers ── */
+  renderProviders();
+}
+
+/* ════════════════════════════════════════════════════════
+   PROVIDERS
+════════════════════════════════════════════════════════ */
+function renderProviders(){
+  const list=document.getElementById('provList');
+  list.innerHTML='';
+  PROVIDERS.forEach((p,i)=>{
+    const dailyCost=(S.importToday*p.import)-(S.exportToday*p.export)+p.daily;
+    const el=document.createElement('div');
+    el.className='prov'+(i===activeP?' active':'');
+    el.innerHTML=`
+      <div class="prov-top">
+        <div class="prov-name">${p.name}</div>
+        <div class="pbadge ${p.badge}">${p.label}</div>
+      </div>
+      <div class="prov-rates">
+        <div><div class="rk">Import</div><div class="rv">${(p.import*100).toFixed(1)}¢/kWh</div></div>
+        <div><div class="rk">Feed-in</div><div class="rv ${p.export>=.15?'g':'y'}">${(p.export*100).toFixed(1)}¢/kWh</div></div>
+        <div><div class="rk">Supply</div><div class="rv">$${p.daily.toFixed(2)}/day</div></div>
+      </div>
+      <div class="prov-foot">
+        <span>${p.note}</span>
+        <span class="amt">${dailyCost<0?'Credit ':'Cost '}$${Math.abs(dailyCost).toFixed(2)}/day</span>
+      </div>`;
+    el.onclick=()=>{ activeP=i; renderProviders(); updateBill(); };
+    list.appendChild(el);
+  });
+  updateBill();
+}
+
+function updateBill(){
+  const p=PROVIDERS[activeP];
+  const annImp=365*S.importToday*p.import;
+  const annExp=365*S.exportToday*p.export;
+  const annDay=365*p.daily;
+  const withSol=Math.max(0,annImp-annExp+annDay);
+  const noSol  =365*(S.homeToday*p.import+p.daily);
+  const saving =noSol-withSol;
+  document.getElementById('bNoSol').textContent  ='$'+Math.round(noSol).toLocaleString();
+  document.getElementById('bWithSol').textContent='$'+Math.round(withSol).toLocaleString();
+  document.getElementById('bSaving').textContent ='$'+Math.round(saving).toLocaleString();
+}
+
+/* ════════════════════════════════════════════════════════
+   CLOCK
+════════════════════════════════════════════════════════ */
+function tickClock(){
+  const n=new Date();
+  document.getElementById('clock').textContent=
+    n.toLocaleDateString('en-AU',{weekday:'short',day:'2-digit',month:'short'}).toUpperCase()
+    +'  '+n.toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+}
+tickClock(); setInterval(tickClock,1000);
+
+/* ════════════════════════════════════════════════════════
+   INIT
+════════════════════════════════════════════════════════ */
+simStep(); render();
+fetchBridge();
+setInterval(fetchBridge, POLL_MS);
+</script>
+</body>
+</html>
